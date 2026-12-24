@@ -1,10 +1,10 @@
-import { CollectionPublic_Output, OpenAPI } from "@/client"
+import { CollectionPublic, OpenAPI } from "@/client"
 import { Box } from "@chakra-ui/react"
 import { Link as RouterLink } from "@tanstack/react-router"
 
 
 interface CollectionProps {
-  collection: CollectionPublic_Output
+  collection: CollectionPublic
   bannerBreakpoint: "banner_mobile" | "banner_desktop"
 }
 

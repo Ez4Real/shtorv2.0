@@ -55,16 +55,16 @@ const CartDialog = () => {
                   <Text fontSize="24px">
                     {t("CartDialog.title")}
                   </Text>
-                  { items.map((item, index) => (
+                  { items.map((item) => (
                     <Flex
-                      key={index}
+                      key={item.id}
                       mt="46px"
                       gap="16px"
                       maxH="224px"
                     > 
 
                       <Image
-                        src={`${OpenAPI.BASE}/media/${item.data.images[0].url}`}
+                        src={`${OpenAPI.BASE}/media/${item.display.image}`}
                         maxW="168px"
                       />
                       <VStack
@@ -77,20 +77,21 @@ const CartDialog = () => {
                           gap={0}
                         >
                           <Text lineHeight="16px">
-                            {item.data.type === 'product' && (
+                            {item.type === 'product' && (
                               <>
-                                {item.data.category?.[titleKey]}<br />
+                                {item.display.category?.[titleKey]}<br />
                               </>
                             )}
-                            {item.data[titleKey]}
+                            {item.display[titleKey]}
                           </Text> 
-                          {item.data.type === "product" && item.data.size && (  
+                          {item.type === "product" && item.size && (  
                             <Text mt="24px">
-                              {t("Checkout.size")}: {item.data.size}
+                              {t("Checkout.size")}: {item.size}
                             </Text>
                           )}
                           <Text mt="6px">
-                            {t("Checkout.price")}: {currency.symbol}{getItemPrice(item.data, currency, item.qty)}
+                            {t("Checkout.price")}: {currency.symbol}
+                            {getItemPrice(item.display, currency, item.qty)}
                           </Text>
                           <Flex>
 

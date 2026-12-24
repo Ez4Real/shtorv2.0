@@ -1,4 +1,4 @@
-import { CollectionPublic_Output, ProductPublic, ProductsService } from "@/client"
+import { CollectionPublic, ProductPublic, ProductsService } from "@/client"
 import { Box, Container, Flex, Grid, Spinner, Text, useBreakpointValue } from "@chakra-ui/react"
 import { Link as RouterLink } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
@@ -8,7 +8,7 @@ import ProductCard from "@/components/Product/Card"
 
 
 interface CollectionPreviewProps {
-  collection: CollectionPublic_Output
+  collection: CollectionPublic
 }
 
 

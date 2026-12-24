@@ -167,10 +167,18 @@ class Settings(BaseSettings):
         Path(self.UPLOAD_DIR / self.PERSONALIZED_POSTCARD_IMAGES_DIR).mkdir(parents=True, exist_ok=True)
         return self
     
+    # Acquiring
     MONOBANK_ACQUIRING_API: str = ""
     MONOBANK_ACQUIRE_TOKEN: str = ""
     MONOBANK_PUBLIC_KEY: str = ""
-    POSTCARD_IMAGE_UPLOAD_TYPES: list[str] = {"image/png", "image/jpeg", "image/jpg"}
+    
+    # PCH
+    MONOBANK_PCH_API: str = ""
+    MONOBANK_PCH_STORE_ID: str = ""
+    MONOBANK_PCH_SECRET: str = ""
+    
+    POSTCARD_IMAGE_UPLOAD_TYPES: set[str] = {"image/png", "image/jpeg", "image/jpg"}
+    
     
 
 

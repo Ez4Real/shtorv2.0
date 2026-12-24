@@ -36,6 +36,7 @@ import { Route as LayoutAdminIndexImport } from './routes/_layout/admin/index'
 import { Route as MainlayoutProductsIdImport } from './routes/_main_layout/products/$id'
 import { Route as MainlayoutGiftsIdImport } from './routes/_main_layout/gifts/$id'
 import { Route as MainlayoutCollectionsIdImport } from './routes/_main_layout/collections/$id'
+import { Route as MainlayoutCheckoutPaymentPendingImport } from './routes/_main_layout/checkout_.payment-pending'
 import { Route as LayoutAdminUsersImport } from './routes/_layout/admin/users'
 import { Route as LayoutAdminSettingsImport } from './routes/_layout/admin/settings'
 import { Route as LayoutAdminProductsImport } from './routes/_layout/admin/products'
@@ -176,6 +177,12 @@ const MainlayoutCollectionsIdRoute = MainlayoutCollectionsIdImport.update({
   path: '/collections/$id',
   getParentRoute: () => MainlayoutRoute,
 } as any)
+
+const MainlayoutCheckoutPaymentPendingRoute =
+  MainlayoutCheckoutPaymentPendingImport.update({
+    path: '/checkout/payment-pending',
+    getParentRoute: () => MainlayoutRoute,
+  } as any)
 
 const LayoutAdminUsersRoute = LayoutAdminUsersImport.update({
   path: '/admin/users',
@@ -321,6 +328,10 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAdminUsersImport
       parentRoute: typeof LayoutImport
     }
+    '/_main_layout/checkout/payment-pending': {
+      preLoaderRoute: typeof MainlayoutCheckoutPaymentPendingImport
+      parentRoute: typeof MainlayoutImport
+    }
     '/_main_layout/collections/$id': {
       preLoaderRoute: typeof MainlayoutCollectionsIdImport
       parentRoute: typeof MainlayoutImport
@@ -389,6 +400,7 @@ export const routeTree = rootRoute.addChildren([
     MainlayoutSizeGuideRoute,
     MainlayoutThankYouRoute,
     MainlayoutIndexRoute,
+    MainlayoutCheckoutPaymentPendingRoute,
     MainlayoutCollectionsIdRoute,
     MainlayoutGiftsIdRoute,
     MainlayoutProductsIdRoute,

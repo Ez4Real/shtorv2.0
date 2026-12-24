@@ -1,4 +1,5 @@
 import os
+import re
 import logging
 from uuid import uuid4
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from jwt.exceptions import InvalidTokenError
 
 from app.core import security
 from app.core.config import settings
+from decimal import Decimal, ROUND_HALF_UP
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -164,3 +166,19 @@ def delete_image_from_local(file_path: str) -> bool:
         image_path.unlink()
         return True
     return False
+
+def round_number(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+
+def normalize_ua_phone(value: str) -> str:
+    phone = re.sub(r"[\s()-]", "", value)
+
+    if re.fullmatch(r"0[0-9]{9}", phone):
+        phone = f"+38{phone}"
+    elif re.fullmatch(r"380[0-9]{9}", phone):
+        phone = f"+{phone}"
+
+    if not re.fullmatch(r"\+380[0-9]{9}", phone):
+        raise ValueError("Invalid Ukrainian phone number")
+
+    return phone

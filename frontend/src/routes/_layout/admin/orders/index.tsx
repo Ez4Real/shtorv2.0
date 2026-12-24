@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import {
+  Badge,
     Box,
   Container,
   EmptyState,
@@ -111,7 +112,7 @@ function CategoryTable() {
             <Table.Row>
               <Table.ColumnHeader></Table.ColumnHeader>
               <Table.ColumnHeader>Order ID</Table.ColumnHeader>
-              <Table.ColumnHeader>Invoice ID</Table.ColumnHeader>
+              <Table.ColumnHeader>Payment Method</Table.ColumnHeader>
               <Table.ColumnHeader>Amount</Table.ColumnHeader>
               <Table.ColumnHeader>Date | Time</Table.ColumnHeader>
               <Table.ColumnHeader>Status</Table.ColumnHeader>
@@ -131,8 +132,15 @@ function CategoryTable() {
                 <Table.Cell>
                   {order.id}
                 </Table.Cell>
-                <Table.Cell>
-                  {order.invoiceId}
+                <Table.Cell
+                >
+                  <Badge
+                    color="teal"
+                    size={"lg"}
+                    textTransform="capitalize"
+                  >
+                    {order.payment_method}
+                  </Badge>
                 </Table.Cell>
                 <Table.Cell>
                   {order.currency.toUpperCase()} - {currencyList[order.currency as Currency].symbol}{order.amount}

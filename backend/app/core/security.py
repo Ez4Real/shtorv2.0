@@ -1,7 +1,9 @@
 import base64
 import hashlib
 import ecdsa
+from ecdsa import util
 import jwt
+import hmac
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from passlib.context import CryptContext
@@ -34,11 +36,44 @@ def verify_activation_token(token: str) -> str:
     decoded_token = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
     return str(decoded_token["sub"])
 
-def verify_webhook_signature(pubkey_b64: str, x_sign_b64: str, body: bytes) -> bool:
-  try: 
-    pubkey_pem = base64.b64decode(pubkey_b64)
-    vk = ecdsa.VerifyingKey.from_pem(pubkey_pem.decode())
-    signature = base64.b64decode(x_sign_b64)
-    return vk.verify(signature, body, sigdecode=ecdsa.util.sigdecode_der, hashfunc=hashlib.sha256)
-  except Exception as e:
-    print("Signature verification failed:", type(e).__name__, str(e))
+def verify_acquiring_webhook_signature(
+  pubkey_b64: str,
+  x_sign_b64: str,
+  body: bytes
+) -> bool | None:
+  try:
+    vk = ecdsa.VerifyingKey.from_pem(
+      base64.b64decode(pubkey_b64).decode()
+    )
+    return vk.verify(
+      base64.b64decode(x_sign_b64),
+      body,
+      sigdecode=util.sigdecode_der,
+      hashfunc=hashlib.sha256
+    )
+  except (ValueError, ecdsa.BadSignatureError, ecdsa.MalformedPointError):
+    return False
+  
+def verify_pch_webhook_signature(
+    signature: str,
+    body: bytes,
+    secret: str,
+) -> bool:
+    expected_signature = create_monobank_signature(
+        body=body,
+        secret=secret,
+    )
+
+    return hmac.compare_digest(expected_signature, signature)
+
+def create_monobank_signature(
+  body: bytes,
+  secret: str,
+) -> str:
+  signature = hmac.new(
+    secret.encode("utf-8"),
+    body,
+    hashlib.sha256,
+  ).digest()
+
+  return base64.b64encode(signature).decode("utf-8")

@@ -1,24 +1,19 @@
 import {
   ApiError,
-  OrderBasketItem_Output,
   OpenAPI,
   Body_orders_create_order,
   OrdersService,
   ShippingMethods,
-  PaymentCreate,
-  PaymentsService,
-  PaymentBasketItem
+  PaymentMethods
 } from "@/client"
 import ProductCounter from "@/components/Common/ProductCounter"
 import {
   TranslatableDescription,
-  TranslatablePrice,
   TranslatableTitle
 } from "@/components/Common/SwitchLocalization"
 import { InputGroup } from "@/components/ui/input-group"
 import { useCart } from "@/contexts/CartContext"
-import { getCurrencyCode, useCurrency } from "@/contexts/CurrencyContext"
-import useCustomToast from "@/hooks/useCustomToast"
+import { useCurrency } from "@/contexts/CurrencyContext"
 import { getItemPrice, handleError } from "@/utils"
 import { Box, Button, Checkbox, Container, createListCollection, Flex, Grid, Image, Input, Mark, Portal, RadioGroup, Select, StackSeparator, Text, VStack } from "@chakra-ui/react"
 import { useMutation } from "@tanstack/react-query"
@@ -33,6 +28,8 @@ import { useTranslation } from "react-i18next"
 import { FiMail, FiSearch } from "react-icons/fi"
 import PersonalizedPostcard from "@/components/PersonalizedPostcard"
 import { CustomAsterix } from "@/components/ui/custom-asterix"
+import { CartItem } from "@/client/types/cart"
+import { serializeCheckoutCart } from "@/serializers/checkout"
 
 
 export const Route = createFileRoute("/_main_layout/checkout")({
@@ -42,7 +39,7 @@ export const Route = createFileRoute("/_main_layout/checkout")({
 
 function Checkout() {
   const { t, i18n } = useTranslation()
-  const { items, getCartTotal, clearCart } = useCart()
+  const { items, getCartTotal } = useCart()
   const { currency } = useCurrency()
   const navigate = useNavigate()
   countries.registerLocale(en)
@@ -57,8 +54,6 @@ function Checkout() {
     "usd": 45,
     "eur": 45,
   }
-
-  const { showSuccessToast } = useCustomToast()
 
   const getDeliveryCost = (method: string): number => {
     return method === "nova_post" ? 0 : delivery[currency.code]
@@ -92,12 +87,12 @@ function Checkout() {
         },
         personalized_postcard: null,
         shipping_method: "ups_express",
+        payment_method: "full",
         mailing: false,
         comment: "",
         payment_status: "created",
-        amount: subtotal + getDeliveryCost("ups_express"),
         currency: currency.code,
-        basketOrder: items
+        basketOrder: []
       },
       postcard_image: undefined
     },
@@ -106,7 +101,6 @@ function Checkout() {
   const {
     register,
     handleSubmit,
-    reset,
     setValue,
     watch,
     control,
@@ -130,86 +124,40 @@ function Checkout() {
   })
 
   const shippingMethod = watch("order.shipping_method")
-  const amount = watch("order.amount")
-  const ccy = watch("order.currency")
-  const email = watch("order.email")
-  const basketOrder = watch("order.basketOrder")
-
-  function mapCartItemsToExportStructure(
-    items: OrderBasketItem_Output[]
-  ): PaymentBasketItem[] {
-    const priceKey = `price_${currency.code}` as TranslatablePrice
-    const titleKey = `title_${i18n.language}` as TranslatableTitle;
-
-    return items.map((item): PaymentBasketItem => {
-      const base = item.data[priceKey] ?? 0
-      const extra =
-        item.data.type === 'product' && item.data.attachment
-          ? item.data.attachment[priceKey] ?? 0
-          : 0
-      const sum = (base + extra) * 100
-      const total = sum * (item.qty ?? 1)
-
-      return {
-        icon: item.icon,
-        unit: 'шт.',
-        code: item.code,
-        qty: item.qty ?? 1,
-        name: item.data[titleKey],
-        sum,
-        total,
-      }
-    })
-  }
-
-
-  const serialisePaymentData = (): PaymentCreate => ({
-    amount: amount * 100, // 1
-    ccy: getCurrencyCode(ccy), // 980
-    merchantPaymInfo: {
-      reference: crypto.randomUUID(),
-      destination: "Payment for order at shtor.com.ua",
-      customerEmails: email ? [email] : [],
-      basketOrder: mapCartItemsToExportStructure(basketOrder),
-    },
-    webHookUrl: `${OpenAPI.BASE}/api/v1/payments/callback`,
-    redirectUrl: "https://shtor.com.ua/thank-you",
-  })
-
+  const shippingCost = getDeliveryCost(shippingMethod)
+  const total = subtotal + shippingCost
 
   const mutation = useMutation({
-    mutationFn: async (
-      //@ts-ignore
-      data: Body_orders_create_order
-    ) => {
-      try {
-        const paymentResponse = await PaymentsService.createPayment({
-          requestBody: serialisePaymentData(),
-        })
-
-        data.order.invoiceId = paymentResponse.invoiceId
-
-        await OrdersService.createOrder({
-          formData: data,
-        })
-
-        window.location.href = paymentResponse.pageUrl
-
-        return paymentResponse.pageUrl
-      } catch (error) {
-        console.error("❌ Error:", error)
-        throw error
+    mutationFn: (data: Body_orders_create_order) =>
+      OrdersService.createOrder({
+        formData: {
+          ...data,
+          order: {
+            ...data.order,
+            basketOrder: serializeCheckoutCart(items),
+            currency: currency.code
+          }
+        }
+      }),
+    onSuccess: (response) => {
+      if (response.payment_method === "full") {
+        window.location.assign(response.pageUrl)
+        return
       }
-    },
-    onSuccess: () => {
-      showSuccessToast(t("Checkout.success"))
-      reset()
-      clearCart()
-    },
-    onError: (err: ApiError) => {
-      handleError(err)
-    },
+
+      if (response.payment_method === "installment") {
+        navigate({
+          to: "/checkout/payment-pending",
+          search: { orderId: response.order_id },
+          replace: true
+        })
+      }
+      },
+      onError: (err: ApiError) => {
+        handleError(err)
+      },
   })
+
 
   const onSubmit: SubmitHandler<Body_orders_create_order> = (data) => {
     mutation.mutate(data)
@@ -217,9 +165,8 @@ function Checkout() {
 
 
   useEffect(() => {
-    setValue("order.amount", subtotal + getDeliveryCost(shippingMethod))
-  }, [shippingMethod, subtotal, currency])
-
+    setValue("order.currency", currency.code)
+  }, [currency])
 
   useEffect(() => {
     setValue("order.currency", currency.code)
@@ -239,6 +186,11 @@ function Checkout() {
   const shippings = [
     { value: "ups_express", label: t(`Orders.shipping-method.ups_express`), price: "$45" },
     { value: "nova_post", label: t(`Orders.shipping-method.nova_post`), price: "Free" },
+  ]
+
+  const paymentMethods = [
+    { value: "full", label: t(`Checkout.paymentMethod.full`) },
+    { value: "installment", label: t(`Checkout.paymentMethod.installment`) },
   ]
 
   useEffect(() => {
@@ -658,6 +610,78 @@ function Checkout() {
                 />
               </VStack>
 
+
+              <VStack
+                w="full"
+                alignItems="flex-start"
+              >
+                <Text
+                  fontSize="24px"
+                  lineHeight="30px"
+                  mt={["16px", "16px", "24px", "24px"]}
+                >
+                  {t("Checkout.paymentMethod.title")}
+                </Text>
+
+                <Controller
+                  name="order.payment_method"
+                  control={control}
+                  render={({ field }) => (
+                    <RadioGroup.Root
+                      w="100%"
+                      variant="subtle"
+                      mt="12px"
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={({ value }) => {
+                        setValue("order.payment_method", value as PaymentMethods)
+                      }}
+                      defaultValue="full"
+
+                    >
+                      <VStack
+                        separator={
+                          <StackSeparator marginBlock="0 !important" />
+                        }
+                        alignItems="flex-start"
+                        gap="6"
+                        border=".5px solid #3A3A3A"
+                        borderRadius="4px"
+                      >
+                        {paymentMethods.map((payment) => (
+                          <RadioGroup.Item
+                            w="100%"
+                            key={payment.value}
+                            value={payment.value}
+                            p="10px 12px"
+                            border="none"
+                            borderRadius="inherit"
+                            _checked={{
+                              bg: "ui.lightBlue"
+                            }}
+                          >
+                            <RadioGroup.ItemHiddenInput />
+                            <RadioGroup.ItemIndicator
+                              border="1px solid black"
+                              boxSize="10px"
+                              bg="transparent"
+                            />
+                            <RadioGroup.ItemText
+                              w="full"
+                              display="flex"
+                              justifyContent="space-between"
+                              fontWeight="300"
+                            >
+                              <Text>{payment.label}</Text>
+                            </RadioGroup.ItemText>
+                          </RadioGroup.Item>
+                        ))}
+                      </VStack>
+                    </RadioGroup.Root>
+                  )}
+                />
+              </VStack>
+
               <VStack>
                 <Text
                   fontSize="24px"
@@ -991,7 +1015,7 @@ function Checkout() {
               >
                 {t("Checkout.orderSummary.title")}
               </Text>
-              {items.map((item: OrderBasketItem_Output, index) => (
+              {items.map((item: CartItem, index) => (
                 <Flex
                   w="full"
                   key={index}
@@ -999,7 +1023,7 @@ function Checkout() {
                   gap="16px"
                 >
                   <Image
-                    src={`${OpenAPI.BASE}/media/${item.data.images[0].url}`}
+                    src={`${OpenAPI.BASE}/media/${item.display.image}`}
                     maxH="224px"
                   >
 
@@ -1014,20 +1038,20 @@ function Checkout() {
                       gap={0}
                     >
                       <Text>
-                        {item.data.type === 'product' && `${item.data.category[titleKey]}/ `}
-                        {item.data[titleKey]}
+                        {item.type === 'product' && `${item.display.category?.[titleKey]}/ `}
+                        {item.display[titleKey]}
                       </Text>
-                      {item.data.type === 'product' && (
+                      {item.type === 'product' && (
                         <Text
                           mt={["8px", "8px", "16px", "16px"]}
                         >
-                          {item.data[descriptionKey]}
+                          {item.display[descriptionKey]}
                         </Text>
                       )}
                       <Box mt={["8px", "8px", "16px", "16px"]}>
-                        {item.data.type === "product" && item.data.size && (
+                        {item.type === "product" && item.size && (
                           <Text>
-                            {t("Checkout.size")}: {item.data.size}
+                            {t("Checkout.size")}: {item.size}
                           </Text>
                         )}
                       </Box>
@@ -1041,7 +1065,7 @@ function Checkout() {
                         count={item.qty}
                         cartItemId={item.id}
                       />
-                      <Text>{currency.symbol}{getItemPrice(item.data, currency, item.qty)}</Text>
+                      <Text>{currency.symbol}{getItemPrice(item.display, currency, item.qty)}</Text>
                     </Flex>
                   </VStack>
                 </Flex>
@@ -1058,7 +1082,7 @@ function Checkout() {
                   fontSize="16px"
                 >
                   <Box>{t("Checkout.orderSummary.subtotal")}</Box>
-                  <Box>{t("CartDialog.total")}: {currency.symbol + subtotal}</Box>
+                  <Box>{t("CartDialog.total")}: {currency.symbol + subtotal.toFixed(2)}</Box>
                 </Flex>
                 <Flex
                   justifyContent="space-between"
@@ -1068,7 +1092,7 @@ function Checkout() {
                   <Box>{t("Checkout.orderSummary.shipping")}</Box>
                   <Box>{shippingMethod === "ups_express"
                     ? (
-                      currency.symbol + getDeliveryCost(shippingMethod)
+                      currency.symbol + shippingCost.toFixed(2)
                     ) : (
                       <>{t("Checkout.orderSummary.freeDelivery")}</>
                     )}
@@ -1092,7 +1116,7 @@ function Checkout() {
                       {currency.code}
                     </Mark>
                     {currency.symbol}
-                    {subtotal + getDeliveryCost(shippingMethod)}
+                    {total.toFixed(2)}
                   </Flex>
                 </Flex>
               </VStack>
@@ -1114,8 +1138,8 @@ function Checkout() {
               </Text>
               <Button
                 type="submit"
-                // disabled={!isValid}
                 loading={mutation.isPending}
+                disabled={mutation.isPending || mutation.isSuccess}
                 mt={["8px", "8px", "8px", "12px"]}
                 w="100%"
               >

@@ -16,13 +16,15 @@ import 'swiper/css/thumbs'
 import 'swiper/css/pagination'
 import Breadcrumbs from "@/components/Common/Breadcrumbs"
 import { useTranslation } from "react-i18next"
-import { OpenAPI, ProductAttachment, ProductsService } from "@/client"
+import { OpenAPI, ProductsService } from "@/client"
 import { useQuery } from "@tanstack/react-query"
 import { TranslatableDescription, TranslatableTitle } from "@/components/Common/SwitchLocalization"
 import { useCurrency } from "@/contexts/CurrencyContext"
 import ProductCard from "@/components/Product/Card"
 import { useCart } from "@/contexts/CartContext"
-import { pickProductData } from '../../../contexts/CartContext'
+import { attachmentPrices, createProductCartItem } from "@/serializers/cart"
+import { ProductCartItemAttachment } from "@/client/types/product"
+// import { pickProductData } from '../../../contexts/CartContext'
 
 export const Route = createFileRoute("/_main_layout/products/$id")({
   component: Product,
@@ -49,15 +51,13 @@ function getProductsQueryOptions({ collection_id, exclude_product_id }: {
   }
 }
 
-type Attachment = "silver-orbit" | "silver-chain" | "no-attachment"
-
 function Product() {
   const { id } = Route.useParams<{ id: string }>()
   const { t, i18n } = useTranslation()
   const { currency } = useCurrency()
   const { addItem, items } = useCart()
   const [size, setSize] = useState<string | null>(null)
-  const [attachment, setAttachament] = useState<Attachment>("no-attachment")
+  const [attachment, setAttachament] = useState<ProductCartItemAttachment>("no-attachment")
   const displayProductPrice = useBreakpointValue({ base: true, md: false})
 
   
@@ -88,29 +88,11 @@ function Product() {
     }
   }, [product, items])
 
-  const attachments = {
-    "no-attachment": {
-      name: "no-attachment",
-      label: t("Product.attachments.no-attachment"),
-      price_uah: 0,
-      price_usd: 0,
-      price_eur: 0
-    },
-    "silver-chain": {
-      name: "silver-chain",
-      label: t("Product.attachments.silver-chain"),
-      price_uah: 1000,
-      price_usd: 30,
-      price_eur: 30
-    },
-    "silver-orbit": {
-      name: "silver-orbit",
-      label: t("Product.attachments.silver-orbit"),
-      price_uah: 3200,
-      price_usd: 90,
-      price_eur: 90
-    }
-  }
+  // const attachmentLabels: Record<ProductCartItemAttachment, string> = {
+  //   "no-attachment": t("Product.attachments.no-attachment"),
+  //   "silver-chain": t("Product.attachments.silver-chain"),
+  //   "silver-orbit": t("Product.attachments.silver-orbit"),
+  // }
 
   return (
     <Container
@@ -288,14 +270,16 @@ function Product() {
                           lineHeight={["20px", "20px", "23px", "23px"]}
                           fontWeight="400"
                         >
-                          {currency.symbol}{getItemPrice(product, currency) + getItemPrice(attachments[attachment] as ProductAttachment, currency)}
+                          {currency.symbol}
+                          {getItemPrice(product, currency) +
+                           getItemPrice(attachmentPrices[attachment], currency)}
                         </Text>
                           {product.attachment && (
                             <RadioGroup.Root 
                               defaultValue="no-attachment"
                               value={attachment}
                               onValueChange={(e) => {
-                                setAttachament(e.value as Attachment)
+                                setAttachament(e.value as ProductCartItemAttachment)
                               }}
                               pl="9px"
                             >
@@ -303,10 +287,11 @@ function Product() {
                                 gap="10px"
                                 alignItems="flex-start"
                               >
-                                {Object.entries(attachments).map(([key, value]) => (
+                                {(Object.keys(attachmentPrices) as ProductCartItemAttachment[]).map(
+                                  (attachmentType) => (
                                   <RadioGroup.Item 
-                                    key={key} 
-                                    value={key}
+                                    key={attachmentType} 
+                                    value={attachmentType}
                                     gap="7px"
                                   >
                                     <RadioGroup.ItemHiddenInput/>
@@ -322,7 +307,7 @@ function Product() {
                                       fontSize={["14px", "14px", "16px", "16px"]}
                                       fontWeight={["300", "300", "400" , "400"]}
                                     >
-                                      {value.label}
+                                      {t(`Product.attachments.${attachmentType}`)}
                                     </RadioGroup.ItemText>
         
                                   </RadioGroup.Item>
@@ -345,12 +330,10 @@ function Product() {
                         onClick={
                           () => { 
                           if (!product.in_stock) return
-                          addItem({
-                            ...pickProductData(product),
-                            type: "product",
-                            size: size,
-                            attachment: attachment === "no-attachment" ? null : attachments[attachment] as ProductAttachment
-                          })
+                          addItem(createProductCartItem(product, {
+                            size,
+                            attachment
+                          }))
                           setSize(null)
                           setAttachament("no-attachment")
                         }}

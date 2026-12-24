@@ -1,13 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { Link as RouterLink, createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next";
-import { Currency, OrdersService, OpenAPI } from "@/client";
-import { useQuery } from "@tanstack/react-query";
+import { Currency, OrdersService, PchService, OpenAPI, PaymentMethods, PchPchOrderConfirmData, ApiError, PchPchOrderRejectData } from "@/client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { currencyList } from "@/contexts/CurrencyContext";
-import { Badge, Box, Container, Flex, Grid, GridItem, Image, Spinner, Text, VStack, Button, useClipboard } from "@chakra-ui/react";
+import { Badge, Box, Container, Flex, Grid, GridItem, Image, Spinner, Text, VStack, Button, useClipboard, Separator } from "@chakra-ui/react";
 import { useColorModeValue } from "@/components/ui/color-mode";
-import { getItemPrice } from "@/utils";
+import { getItemPrice, handleError } from "@/utils";
 import { FiDownload, FiCopy, FiCheck } from "react-icons/fi";
 import { TranslatableTitle } from "@/components/Common/SwitchLocalization";
+import useCustomToast from "@/hooks/useCustomToast";
 export const Route = createFileRoute("/_layout/admin/orders/$id")({
   component: Order,
 })
@@ -21,10 +22,11 @@ function getOrderQueryOptions({ id }: { id: string }) {
 }
 
 
-
 function Order() {
   const { id } = Route.useParams<{ id: string }>()
   const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const { showSuccessToast } = useCustomToast()
   const scrollbarColor = useColorModeValue("ui.main", "ui.dim")
   const titleKey = `title_${i18n.language}` as TranslatableTitle
 
@@ -35,6 +37,41 @@ function Order() {
   const { copy, copied } = useClipboard({
     value: content,
   })
+
+
+  const mutationConfirm = useMutation({
+    mutationFn: (data: PchPchOrderConfirmData) =>
+      PchService.pchOrderConfirm(data),
+    onSuccess: () => {
+      showSuccessToast("Installment payment confirmed successfully")
+    },
+    onError: (err: ApiError) => handleError(err),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["orders", { id }] })
+    },
+  })
+
+  const onConfirm = () => {
+    mutationConfirm.mutate({ orderId: id })
+  }
+
+
+  const mutationReject = useMutation({
+    mutationFn: (data: PchPchOrderRejectData) =>
+      PchService.pchOrderReject(data),
+    onSuccess: () => {
+      showSuccessToast("Installment payment rejected successfully")
+    },
+    onError: (err: ApiError) => handleError(err),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["orders", { id }] })
+    },
+  })
+
+  const onReject = () => {
+    mutationReject.mutate({ orderId: id })
+  }
+
 
   if (!order) return null
   
@@ -56,12 +93,11 @@ function Order() {
 
     window.URL.revokeObjectURL(blobUrl)
   }
-
-
+  
   return (
     <Container
       maxW="full"
-      mt={["1.5rem", "1.5rem", "1.5rem", "1.5rem"]}
+      // mt={["1.5rem", "1.5rem", "1.5rem", "1.5rem"]}
     >
       {isPending ? (
         <Flex justify="center" align="center" height="100vh">
@@ -90,6 +126,8 @@ function Order() {
               color={`paymentStatus.${order.payment_status}`}
               borderRadius="8px"
               fontSize={[".675em", ".675em", "1em", "1em"]}
+              fontWeight="bold"
+              letterSpacing="0.075em"
               size={["sm", "sm", "md", "md"]}
               textTransform="uppercase"
             >
@@ -112,16 +150,54 @@ function Order() {
               display="inline-flex"
               gap={1}
             >
-              Invoice ID:
+              PCH Order ID:
               <Text color="teal">
-                {order.invoiceId}
+                {order.pch_order_id}
               </Text>
             </Text>
             <Text
               color="gray.500"
               fontSize={["12px", "12px", "16px", "16px"]}
+              display="inline-flex"
+              gap={1}
             >
-              Created: {new Date(order.created_at).toLocaleString()}
+              Created:
+              <Text color="teal">
+                {new Date(order.created_at).toLocaleString()}
+              </Text>
+            </Text>
+          </Flex>
+          <Flex
+            justify="space-between"
+            align="start"
+            mt={2}
+            direction={["column", "row", "row", "row"]}
+          >
+            <Text
+              fontFamily='-apple-system, BlinkMacSystemFont, "Segoe UI"'
+              fontSize="12px"
+              fontWeight="700"
+              textTransform="uppercase"
+              letterSpacing="0.05em"
+              color="#A0AEC0"
+              display="inline-flex"
+              gap={1}
+            >
+              Invoice ID:
+              <Text color="teal">
+                {order.invoiceId}
+              </Text>
+            </Text>
+             <Text
+              color="gray.500"
+              fontSize={["10px", "10px", "14px", "14px"]}
+              display="inline-flex"
+              gap={1}
+            >
+              Modified:
+              <Text color="teal">
+                {new Date(order.modified_date).toLocaleString()}
+              </Text>
             </Text>
           </Flex>
 
@@ -395,20 +471,106 @@ function Order() {
                   </VStack>
                 </GridItem>
               )}
-            </Grid>
-            <Flex
-              w="100%"
-              alignItems="center"
-              justifyContent="space-between"
-              p="0 1rem 1rem"
-            >
-              <Text fontSize="lg" fontWeight="bold">
-                Total Amount:
-              </Text>
-              <Text fontSize="xl" fontWeight="bold">
-                {order.currency.toUpperCase()} - {currencyList[order.currency as Currency].symbol}{order.amount}
-              </Text>
-            </Flex>
+              </Grid>
+
+              <Separator />
+
+              <Grid
+                display={["flex", "grid"]}
+                flexDirection={["column", "row"]}
+                templateColumns="1fr auto 1fr"
+                alignItems="stretch"
+                p="1rem 0"
+              >
+                <GridItem>
+                  <Flex
+                    w="100%"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    p="0 1rem"
+                  >
+                    <Text fontSize="lg" fontWeight="bold">
+                      Payment Method:
+                    </Text>
+                    <Badge
+                      size="lg"
+                      fontSize={["16px", "16px", "20px", "20px"]}
+                      color="teal"
+                      textTransform="capitalize"
+                    >
+                      {order.payment_method}
+                    </Badge>
+                  </Flex>
+                  {order.payment_method === "installment" as PaymentMethods && (
+                    <Flex
+                      w="100%" 
+                      alignItems="center"
+                      justifyContent="space-between"
+                      p="1rem 1rem 0"
+                    >
+                      <Text
+                        fontSize="md"
+                      >
+                        {order.pch_sub_status} <span
+                          style={{fontWeight: "bold"}}>Actions
+                        </span>
+                      </Text>
+                      <Flex gapX="1rem">
+                        <Button 
+                          onClick={onConfirm}
+                          disabled={
+                            order.pch_sub_status !== "WAITING_FOR_STORE_CONFIRM" || 
+                            mutationConfirm.isPending
+                          }
+                          loading={mutationConfirm.isPending}
+                          size="sm"
+                        >Confirm</Button>
+                        <Button
+                          onClick={onReject}
+                          disabled={
+                            order.pch_sub_status !== "WAITING_FOR_STORE_CONFIRM" || 
+                            mutationReject.isPending
+                          }
+                          loading={mutationReject.isPending}
+                          size="sm"
+                          variant="outline"
+                          colorPalette="red"
+                        >Reject</Button>
+                      </Flex>
+                    </Flex>
+                  )}
+                </GridItem>
+
+                <GridItem display={["none", "flex"]} justifyContent="center">
+                  <Separator
+                    orientation="vertical"
+                    borderColor="gray.200"
+                  />
+                </GridItem>
+
+                <GridItem
+                  pt={["1rem", 0, 0, 0]}
+                  display="flex"
+                  alignItems="center"
+                >
+                  <Flex
+                    w="100%"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    p="0 1rem"
+                  >
+                    <Text fontSize="lg" fontWeight="bold">
+                      Total Amount:
+                    </Text>
+                    <Text fontSize="xl" fontWeight="bold">
+                      {order.currency.toUpperCase()} - {currencyList[order.currency as Currency].symbol}{order.amount}
+                    </Text>
+                  </Flex>
+                </GridItem>
+              </Grid>
+            {/* </Grid> */}
+            
+            
           </Box>
 
           {order.comment && (
@@ -460,41 +622,52 @@ function Order() {
                     borderRadius={"0 0 0 0.375rem"}
                   >{item.data.certificate_type}</Badge>
                 )}
-                <Box
-                  boxSize="140px"
-                  minW="90px"
-                  position="relative"
+                <RouterLink
+                  from="/"
+                  to={`${item.data.type === "product" ? "/products" : "/gifts"}/$id`} 
+                  params={{ id: item.id }}
+                  hash="root"
                 >
-                  <Image
-                    w="100%"
-                    h="100%"
-                    src={item.icon}
-                    objectFit="cover"
-                    borderRadius="md"
-                  />
-                  {item.data.type === "product" && item.data.preorder && (
-                    <Badge
-                      position="absolute"
-                      top="6px"
-                      left="6px"
-                      p="2px 4px"
-                      borderRadius={6}
-                      colorPalette="whiteAlpha"
-                      color="black"
-                      background="white"
-                      fontSize={["10px", "10px", "12px", "12px"]}
-                      fontWeight="300"
-                    >
-                      Pre-order
-                    </Badge>
-                  )}
-                </Box>
+
+                  <Box
+                    boxSize="140px"
+                    minW="90px"
+                    position="relative"
+                  >
+                    <Image
+                      w="100%"
+                      h="100%"
+                      src={`${OpenAPI.BASE}/media/${item.icon}`}
+                      objectFit="cover"
+                      borderRadius="md"
+                    />
+                    {item.data.type === "product" && item.data.preorder && (
+                      <Badge
+                        position="absolute"
+                        top="6px"
+                        left="6px"
+                        p="2px 4px"
+                        borderRadius={6}
+                        colorPalette="whiteAlpha"
+                        color="black"
+                        background="white"
+                        fontSize={["10px", "10px", "12px", "12px"]}
+                        fontWeight="300"
+                      >
+                        Pre-order
+                      </Badge>
+                    )}
+                  </Box>
+                </RouterLink>
                 <Box p=".5rem 1rem" maxW="350px">
                   <Text fontWeight="bold">
                     {item.data[titleKey]}
                   </Text>
                   <Text>
                     Price: {currencyList[order.currency].symbol}{getItemPrice(item.data, currencyList[order.currency])}
+                    {item.data.type === "product" && item.data.attachment && (
+                        <span> + {getItemPrice(item.data.attachment, currencyList[order.currency])} ({item.data.attachment.name})</span>
+                      )}
                   </Text>
                   <Text>
                     Qty: {item.qty} {item.unit}

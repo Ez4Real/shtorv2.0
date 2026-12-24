@@ -150,13 +150,18 @@ def parse_gift_update(
         **gift_data)
     return gift
 
+
 def parse_order_create(
-    order: OrderCreateBase = Form(...),
-    postcard_image: UploadFile | None = File(default=None),
+    order: Annotated[OrderCreateBase, Form()],
+    postcard_image: Annotated[UploadFile | None, File()] = None,
 ) -> OrderCreate:
-    order_data = order.model_dump()
-    order = OrderCreate(
-        postcard_image=postcard_image,
-        **order_data
+    order = OrderCreate.model_validate(
+        order,
+        update={"postcard_image": postcard_image},
     )
     return order
+
+OrderCreateDependency = Annotated[
+    OrderCreate,
+    Depends(parse_order_create),
+]
