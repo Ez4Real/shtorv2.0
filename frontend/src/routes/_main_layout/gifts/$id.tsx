@@ -6,12 +6,12 @@ import { useRef } from "react";
 
 import Breadcrumbs from "@/components/Common/Breadcrumbs";
 import { useTranslation } from "react-i18next";
-import { OpenAPI, GiftsService, ProductsService } from "@/client";
+import { OpenAPI, GiftsService, ProductsService, CertificateType } from "@/client";
 import { useQuery } from "@tanstack/react-query";
 import { TranslatableDescription, TranslatableTitle } from "@/components/Common/SwitchLocalization";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import ProductCard from "@/components/Product/Card";
-import { pickGiftData, useCart } from "@/contexts/CartContext";
+import { useCart } from "@/contexts/CartContext";
 import { Field } from "@/components/ui/field";
 
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -20,10 +20,11 @@ import type * as swiper from 'swiper'
 import 'swiper/css'
 import 'swiper/css/free-mode'
 import 'swiper/css/thumbs'
+import { createGiftCartItem } from "@/serializers/cart";
 
 
 export const Route = createFileRoute("/_main_layout/gifts/$id")({
-  component: Product,
+  component: GiftDetails,
 })
 
 
@@ -45,15 +46,75 @@ function getProductsQueryOptions() {
 
 
 type certificateType = "physical" | "digital"
+type PriceOption = "small" | "large" | "custom"
+type CurrencyCode = "uah" | "usd" | "eur"
 
-function Product() {
+type Prices = Record<`price_${CurrencyCode}`, number>
+
+export const giftPriceOptions: Record<"small" | "large", Prices> = {
+  small: {
+    price_uah: 5000,
+    price_usd: 150,
+    price_eur: 150,
+  },
+  large: {
+    price_uah: 10000,
+    price_usd: 300,
+    price_eur: 300,
+  },
+}
+
+const giftAmountLimits = {
+  uah: { min: 3333, max: 100000 },
+  usd: { min: 100, max: 3000 },
+  eur: { min: 100, max: 3000 },
+}
+
+function GiftDetails() {
   const { id } = Route.useParams<{ id: string }>()
   const { t, i18n } = useTranslation()
   const { currency } = useCurrency()
   const { addItem } = useCart()
   const [certificateType, setCertificateType] = useState<certificateType>("digital")
-  const [priceOption, setPriceOption] = useState<string | null>(null)
-  const [amount, setAmount] = useState<number | null>(null)
+  const [priceOption, setPriceOption] = useState<PriceOption | null>(null)
+  
+  const [customAmount, setCustomAmount] = useState("")
+
+  const currencyCode = currency.code as CurrencyCode
+  const priceKey = `price_${currencyCode}` as const
+  const { min, max } = giftAmountLimits[currencyCode]
+
+  const amount =
+    priceOption === "custom"
+      ? Number(customAmount)
+      : priceOption
+        ? giftPriceOptions[priceOption][priceKey]
+        : null
+  
+  
+  const isValidAmount =
+    amount !== null &&
+    Number.isFinite(amount) &&
+    amount >= min &&
+    amount <= max
+
+
+  const mappedPriceOptions = (
+    ["small", "large", "custom"] as const
+  ).map((option) => ({
+    value: option,
+    label:
+      option === "custom"
+        ? t("Gifts.details.amount.custom.label")
+        : `${currency.symbol}${giftPriceOptions[option][priceKey]}`,
+  }))
+
+  const certificateTypes: CertificateType[] = [
+    "physical",
+    "digital",
+  ]
+
+
 
   const { data: gift, isPending: isGiftPending } = useQuery({
     ...getGiftQueryOptions({ id: id }),
@@ -67,11 +128,14 @@ function Product() {
   const products = productsData?.data
 
 
+  // useEffect(() => {
+  //   setPriceOption(null)
+  //   setAmount(null)
+  // }, [currency.code])
   useEffect(() => {
-    if (priceOption !== "custom") {
-      setAmount(Number(priceOption))
-    }
-  }, [currency])
+    setPriceOption(null)
+    setCustomAmount("")
+  }, [currency.code])
 
 
 
@@ -81,60 +145,76 @@ function Product() {
   const isMobile = useBreakpointValue({ base: true, md: false });
   const swiperRef = useRef<SwiperCore | null>(null)
 
-  const certificateTypes = {
-    "physical": {
-      value: "physical",
-      label: t("Gifts.details.certificate.physical")
-    },
-    "digital": {
-      value: "digital",
-      label: t("Gifts.details.certificate.digital")
-    }
+  // const certificateTypes = {
+  //   "physical": {
+  //     value: "physical",
+  //     label: t("Gifts.details.certificate.physical")
+  //   },
+  //   "digital": {
+  //     value: "digital",
+  //     label: t("Gifts.details.certificate.digital")
+  //   }
+  // }
+
+  // const priceOptions = [
+  //   {
+  //     value: {
+  //       uah: "5000",
+  //       usd: "150",
+  //       eur: "150",
+  //     },
+  //   },
+  //   {
+  //     value: {
+  //       uah: "10000",
+  //       usd: "300",
+  //       eur: "300",
+  //     },
+  //   },
+  //   { value: "custom", label: "Other amount" }
+  // ]
+
+  // const mappedPriceOptions = priceOptions.map((opt) => {
+  //   if (opt.value === "custom") {
+  //     return {
+  //       label: t("Gifts.details.amount.custom.label"),
+  //       value: "custom",
+  //     }
+  //   }
+
+  //   if (typeof opt.value === "object" && opt.value !== null) {
+  //     const amountValue = opt.value[currency.code as keyof typeof opt.value]
+  //     return {
+  //       label: `${currency.symbol}${amountValue}`,
+  //       value: amountValue,
+  //     }
+  //   }
+
+  //   return {
+  //     label: "",
+  //     value: "",
+  //   }
+  // })
+
+  // useEffect(() => {
+  //   setAmount(null)
+  // }, [currency])
+
+  const handleAddToCart = () => {
+    if (!gift || !isValidAmount || amount === null) return
+
+    addItem(
+      createGiftCartItem(gift, {
+        certificateType,
+        customPrice: amount,
+        customPriceCurrency: currencyCode,
+      })
+    )
+
+    setCertificateType("digital")
+    setPriceOption(null)
+    setCustomAmount("")
   }
-
-  const priceOptions = [
-    {
-      value: {
-        uah: "5000",
-        usd: "150",
-        eur: "150",
-      },
-    },
-    {
-      value: {
-        uah: "10000",
-        usd: "300",
-        eur: "300",
-      },
-    },
-    { value: "custom", label: "Other amount" }
-  ]
-
-  const mappedPriceOptions = priceOptions.map((opt) => {
-    if (opt.value === "custom") {
-      return {
-        label: t("Gifts.details.amount.custom.label"),
-        value: "custom",
-      }
-    }
-
-    if (typeof opt.value === "object" && opt.value !== null) {
-      const amountValue = opt.value[currency.code as keyof typeof opt.value]
-      return {
-        label: `${currency.symbol}${amountValue}`,
-        value: amountValue,
-      }
-    }
-
-    return {
-      label: "",
-      value: "",
-    }
-  })
-
-  useEffect(() => {
-    setAmount(null)
-  }, [currency])
 
 
   return (
@@ -263,7 +343,7 @@ function Product() {
 
 
                   <RadioGroup.Root
-                    defaultValue="digital"
+                    // defaultValue="digital"
                     value={certificateType}
                     onValueChange={(e) => {
                       setCertificateType(e.value as certificateType)
@@ -275,10 +355,10 @@ function Product() {
                       gap="10px"
                       alignItems="flex-start"
                     >
-                      {Object.entries(certificateTypes).map(([key, value]) => (
+                      {certificateTypes.map((type) => (
                         <RadioGroup.Item
-                          key={key}
-                          value={value.value}
+                          key={type}
+                          value={type}
                           gap="7px"
                         >
                           <RadioGroup.ItemHiddenInput />
@@ -294,7 +374,7 @@ function Product() {
                             fontSize="16px"
                             fontWeight="400"
                           >
-                            {value.label}
+                            {t(`Gifts.details.certificate.${type}`)}
                           </RadioGroup.ItemText>
 
                         </RadioGroup.Item>
@@ -305,19 +385,19 @@ function Product() {
                   <RadioGroup.Root
                     value={priceOption}
                     onValueChange={(e) => {
-                      setPriceOption(e.value)
-                      if (e.value === "custom") {
-                        setAmount(null)
-                      } else {
-                        setAmount(Number(e.value))
-                      }
+                      setPriceOption(e.value as PriceOption)
+                      setCustomAmount("")
                     }}
                     pl="9px"
                     mt="18px"
                   >
                     <VStack gap="10px" alignItems="flex-start">
-                      {mappedPriceOptions.map((opt, idx) => (
-                        <RadioGroup.Item key={idx} value={opt.value} gap="7px">
+                      {mappedPriceOptions.map((option) => (
+                        <RadioGroup.Item
+                          key={option.value}
+                          value={option.value}
+                          gap="7px"
+                        >
                           <RadioGroup.ItemHiddenInput />
                           <RadioGroup.ItemIndicator
                             border="1px solid #000000"
@@ -328,7 +408,7 @@ function Product() {
                             mb="-1px"
                           />
                           <RadioGroup.ItemText fontSize="16px" fontWeight="400">
-                            {opt.label}
+                            {option.label}
                           </RadioGroup.ItemText>
                         </RadioGroup.Item>
                       ))}
@@ -338,34 +418,22 @@ function Product() {
                   {priceOption === "custom" && (
                     <Field
                       required
-                      invalid={
-                        !amount ||
-                        amount < (currency.code === "uah" ? 3333 : 100) ||
-                        amount > (currency.code === "uah" ? 100000 : 3000)
-                      }
-                      errorText={
-                        <Text fontWeight="300">
-                          {t(
-                            "Gifts.details.amount.custom.errorText",
-                            currency.code === "uah"
-                              ? { min: 3333, max: 100000, currency: "₴" }
-                              : { min: 100, max: 3000, currency: currency.symbol }
-                          )}
-                        </Text>
-                      }
+                      invalid={customAmount !== "" && !isValidAmount}
+                      errorText={t("Gifts.details.amount.custom.errorText", {
+                        min,
+                        max,
+                        currency: currency.symbol,
+                      })}
                       w="100%"
                       mt={["12px", "12px", "24px", "24px"]}
                     >
                       <Input
                         type="number"
-                        onChange={(e) => {
-                          const num = parseFloat(e.target.value)
-                          const min = currency.code === "uah" ? 3333 : 100
-                          const max = currency.code === "uah" ? 100000 : 3000
-                          setAmount(Number.isNaN(num) || num < min || num > max ? null : num)
-                        }}
-                        min={currency.code === "uah" ? 3333 : 100}
-                        max={currency.code === "uah" ? 100000 : 3000}
+                        value={customAmount}
+                        onChange={(e) => setCustomAmount(e.target.value)}
+                        min={min}
+                        max={max}
+                        step="0.01"
                         variant="flushed"
                         placeholder={t("Gifts.details.amount.custom.placeholder")}
                         borderColor="black"
@@ -376,7 +444,8 @@ function Product() {
                   )}
 
                   <Button
-                    disabled={!amount}
+                    disabled={!isValidAmount}
+                    onClick={handleAddToCart}
                     w="100%"
                     marginTop="24px"
                     color="ui.main"
@@ -385,16 +454,16 @@ function Product() {
                     borderRadius="0"
                     maxW={["100%", "100%", "363px", "363px"]}
                     h="32px"
-                    onClick={
-                      () => {
-                        addItem({
-                          ...pickGiftData(gift, amount, currency.code),
-                          type: "gift",
-                          certificate_type: certificateType
-                        })
-                        setCertificateType("digital")
-                        setPriceOption(null)
-                      }}
+                    // onClick={
+                    //   () => {
+                    //     addItem({
+                    //       ...pickGiftData(gift, amount, currency.code),
+                    //       type: "gift",
+                    //       certificate_type: certificateType
+                    //     })
+                    //     setCertificateType("digital")
+                    //     setPriceOption(null)
+                    // }}
                   >
                     {t("Product.addToCart")}
                   </Button>

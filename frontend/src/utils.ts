@@ -1,7 +1,7 @@
-import type { ApiError, GiftPublic, ProductPublic, GiftCartItem, ProductCartItem_Output, ProductAttachment } from "./client"
+import type { ApiError } from "./client"
 import useCustomToast from "./hooks/useCustomToast"
 import { Currency } from "./contexts/CurrencyContext"
-import { TranslatablePrice } from "./components/Common/SwitchLocalization"
+import { Price } from "./client/types/cart"
 
 export const emailPattern = {
   value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
@@ -75,21 +75,33 @@ export const setupHorizontalScrollOnOverflow = (container: HTMLElement | null) =
 }
 
 
+
+
 export const getItemPrice = (
-  item: ProductPublic | GiftPublic | ProductCartItem_Output | GiftCartItem | ProductAttachment,
+  item: Price,
   currency: Currency,
-  quantity?: number
-) => {
-  const qty = quantity ?? 1
-  const priceKey = `price_${currency.code}` as TranslatablePrice
-  
-  const isProductWithAttachment = (it: any): it is ProductCartItem_Output =>
-    typeof it.attachment === "object" && it.attachment !== null
-
-  const attachmentPrice =
-    isProductWithAttachment(item) && item.attachment?.[priceKey]
-      ? item.attachment[priceKey] * qty
-      : 0
-
-  return item[priceKey] * qty + attachmentPrice
+  quantity = 1
+): number => {
+  const priceKey = `price_${currency.code}` as keyof Price
+  return Number(item[priceKey]) * quantity
 };
+
+
+// export const getItemPrice = (
+//   item: ProductPublic | GiftPublic | ProductCartItem_Output | GiftCartItem | ProductAttachment,
+//   currency: Currency,
+//   quantity?: number
+// ) => {
+//   const qty = quantity ?? 1
+//   const priceKey = `price_${currency.code}` as TranslatablePrice
+  
+//   const isProductWithAttachment = (it: any): it is ProductCartItem_Output =>
+//     typeof it.attachment === "object" && it.attachment !== null
+
+//   const attachmentPrice =
+//     isProductWithAttachment(item) && item.attachment?.[priceKey]
+//       ? item.attachment[priceKey] * qty
+//       : 0
+
+//   return item[priceKey] * qty + attachmentPrice
+// };

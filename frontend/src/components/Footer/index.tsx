@@ -60,6 +60,8 @@ const Footer = () => {
           </Text>
           <Group attached w={["100%", "100%", "373px", "373px"]}>
             <Input
+              id="email"
+              autoComplete="email"
               css={{ "--error-color": "ui.error" }} //css color for future error 
               placeholder="Email"
               border="0.5px solid #B3B3B3"

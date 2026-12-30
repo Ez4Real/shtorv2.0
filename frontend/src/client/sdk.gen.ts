@@ -61,13 +61,19 @@ import type {
   OrdersReadOrderResponse,
   OrdersDeleteOrderData,
   OrdersDeleteOrderResponse,
-  PaymentsCreatePaymentData,
-  PaymentsCreatePaymentResponse,
+  OrdersGetPaymentStatusData,
+  OrdersGetPaymentStatusResponse,
   PaymentsPublicKeyResponse,
   PaymentsPaymentStatusData,
   PaymentsPaymentStatusResponse,
   PaymentsPaymentCallbackData,
   PaymentsPaymentCallbackResponse,
+  PchPchOrderConfirmData,
+  PchPchOrderConfirmResponse,
+  PchPchPaymentCallbackData,
+  PchPchPaymentCallbackResponse,
+  PchPchOrderRejectData,
+  PchPchOrderRejectResponse,
   PrivateCreateUserData,
   PrivateCreateUserResponse,
   ProductsReadProductsData,
@@ -261,7 +267,7 @@ export class CollectionsService {
    * Create new collection.
    * @param data The data for the request.
    * @param data.formData
-   * @returns CollectionPublic_Output Successful Response
+   * @returns CollectionPublic Successful Response
    * @throws ApiError
    */
   public static createCollection(
@@ -283,7 +289,7 @@ export class CollectionsService {
    * Get collection by ID.
    * @param data The data for the request.
    * @param data.id
-   * @returns CollectionPublic_Output Successful Response
+   * @returns CollectionPublic Successful Response
    * @throws ApiError
    */
   public static readCollectionById(
@@ -307,7 +313,7 @@ export class CollectionsService {
    * @param data The data for the request.
    * @param data.id
    * @param data.formData
-   * @returns CollectionPublic_Output Successful Response
+   * @returns CollectionPublic Successful Response
    * @throws ApiError
    */
   public static updateCollection(
@@ -355,7 +361,7 @@ export class CollectionsService {
    * Get collection by order.
    * @param data The data for the request.
    * @param data.order
-   * @returns CollectionPublic_Output Successful Response
+   * @returns CollectionPublic Successful Response
    * @throws ApiError
    */
   public static readCollectionByOrder(
@@ -379,7 +385,7 @@ export class CollectionsService {
    * @param data The data for the request.
    * @param data.id
    * @param data.formData
-   * @returns CollectionPublic_Output Successful Response
+   * @returns CollectionPublic Successful Response
    * @throws ApiError
    */
   public static updateCollectionOrder(
@@ -732,10 +738,10 @@ export class OrdersService {
 
   /**
    * Create Order
-   * Create new order.
+   * Create order and initiate payment.
    * @param data The data for the request.
    * @param data.formData
-   * @returns OrderPublic Successful Response
+   * @returns unknown Successful Response
    * @throws ApiError
    */
   public static createOrder(
@@ -797,30 +803,31 @@ export class OrdersService {
       },
     })
   }
-}
 
-export class PaymentsService {
   /**
-   * Create Payment
+   * Get Payment Status
    * @param data The data for the request.
-   * @param data.requestBody
-   * @returns PaymentResponse Successful Response
+   * @param data.orderId
+   * @returns OrderPaymentStatus Successful Response
    * @throws ApiError
    */
-  public static createPayment(
-    data: PaymentsCreatePaymentData,
-  ): CancelablePromise<PaymentsCreatePaymentResponse> {
+  public static getPaymentStatus(
+    data: OrdersGetPaymentStatusData,
+  ): CancelablePromise<OrdersGetPaymentStatusResponse> {
     return __request(OpenAPI, {
-      method: "POST",
-      url: "/api/v1/payments/",
-      body: data.requestBody,
-      mediaType: "application/json",
+      method: "GET",
+      url: "/api/v1/orders/{order_id}/payment-status",
+      path: {
+        order_id: data.orderId,
+      },
       errors: {
         422: "Validation Error",
       },
     })
   }
+}
 
+export class PaymentsService {
   /**
    * Public Key
    * @returns unknown Successful Response
@@ -835,7 +842,7 @@ export class PaymentsService {
 
   /**
    * Payment Status
-   * Get product by ID.
+   * Get payment status by id.
    * @param data The data for the request.
    * @param data.id
    * @returns unknown Successful Response
@@ -872,6 +879,77 @@ export class PaymentsService {
       url: "/api/v1/payments/callback",
       headers: {
         "x-sign": data.xSign,
+      },
+      errors: {
+        422: "Validation Error",
+      },
+    })
+  }
+}
+
+export class PchService {
+  /**
+   * Pch Order Confirm
+   * Confirm installment payment order by id.
+   * @param data The data for the request.
+   * @param data.orderId
+   * @returns PCHPaymentOrderConfirmResponse Successful Response
+   * @throws ApiError
+   */
+  public static pchOrderConfirm(
+    data: PchPchOrderConfirmData,
+  ): CancelablePromise<PchPchOrderConfirmResponse> {
+    return __request(OpenAPI, {
+      method: "POST",
+      url: "/api/v1/pch/orders/{order_id}/confirm-installment",
+      path: {
+        order_id: data.orderId,
+      },
+      errors: {
+        422: "Validation Error",
+      },
+    })
+  }
+
+  /**
+   * Pch Payment Callback
+   * PCH Payment Callback
+   * @param data The data for the request.
+   * @param data.signature
+   * @returns unknown Successful Response
+   * @throws ApiError
+   */
+  public static pchPaymentCallback(
+    data: PchPchPaymentCallbackData,
+  ): CancelablePromise<PchPchPaymentCallbackResponse> {
+    return __request(OpenAPI, {
+      method: "POST",
+      url: "/api/v1/pch/callback",
+      headers: {
+        signature: data.signature,
+      },
+      errors: {
+        422: "Validation Error",
+      },
+    })
+  }
+
+  /**
+   * Pch Order Reject
+   * Reject installment payment order by id.
+   * @param data The data for the request.
+   * @param data.orderId
+   * @returns PCHPaymentRejectResponse Successful Response
+   * @throws ApiError
+   */
+  public static pchOrderReject(
+    data: PchPchOrderRejectData,
+  ): CancelablePromise<PchPchOrderRejectResponse> {
+    return __request(OpenAPI, {
+      method: "POST",
+      url: "/api/v1/pch/order/reject",
+      query: {
+        order_id: data.orderId,
       },
       errors: {
         422: "Validation Error",

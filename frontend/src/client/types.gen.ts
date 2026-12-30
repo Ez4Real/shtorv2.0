@@ -82,16 +82,7 @@ export type CollectionBase = {
   title: string
 }
 
-export type CollectionPublic_Input = {
-  title: string
-  id: string
-  created_at: string
-  order: number
-  banner_desktop: CollectionBannerPublic
-  banner_mobile: CollectionBannerPublic
-}
-
-export type CollectionPublic_Output = {
+export type CollectionPublic = {
   title: string
   id: string
   created_at: string
@@ -101,7 +92,7 @@ export type CollectionPublic_Output = {
 }
 
 export type CollectionsPublic = {
-  data: Array<CollectionPublic_Output>
+  data: Array<CollectionPublic>
   count: number
   min_order: number
   max_order: number
@@ -127,14 +118,13 @@ export type GiftCartItem = {
   id: string
   title_en: string
   title_uk: string
-  price_usd: number
-  price_uah: number
-  price_eur: number
+  price_usd: string
+  price_uah: string
+  price_eur: string
   type?: "gift"
-  description_en: string
-  description_uk: string
-  images: Array<GiftImage>
   certificate_type: CertificateType
+  custom_price?: string | null
+  custom_price_currency?: Currency | null
 }
 
 export type type = "gift"
@@ -188,14 +178,6 @@ export type HTTPValidationError = {
   detail?: Array<ValidationError>
 }
 
-export type MerchantPaymentInfo = {
-  reference: string
-  destination: string
-  comment?: string | null
-  customerEmails: Array<string>
-  basketOrder: Array<PaymentBasketItem>
-}
-
 export type Message = {
   message: string
 }
@@ -205,22 +187,20 @@ export type NewPassword = {
   new_password: string
 }
 
-export type OrderBasketItem_Input = {
-  icon: string
-  unit?: string
-  code: string
-  qty: number
-  id: string
-  data: ProductCartItem_Input | GiftCartItem
+export type OrderAcquiringCreateResponse = {
+  payment_method?: "full"
+  pageUrl: string
 }
 
-export type OrderBasketItem_Output = {
+export type payment_method = "full"
+
+export type OrderBasketItem = {
   icon: string
   unit?: string
   code: string
   qty: number
   id: string
-  data: ProductCartItem_Output | GiftCartItem
+  data: ProductCartItem | GiftCartItem
 }
 
 export type OrderCreateBase = {
@@ -228,16 +208,42 @@ export type OrderCreateBase = {
   delivery_address: Address
   billing_address?: Address | null
   shipping_method: ShippingMethods
+  payment_method: PaymentMethods
   mailing?: boolean
   comment: string | null
   payment_status?: PaymentStatus
+  pch_order_id?: string | null
+  pch_sub_status?: PaymentSubStatus | null
   created_at?: string
   modified_date?: string
-  amount: number
   currency: Currency
-  basketOrder: Array<OrderBasketItem_Input>
   personalized_postcard?: PersonalizedPostcardBase | null
-  invoiceId: string
+  basketOrder: Array<OrderCreateBasketItem>
+}
+
+export type OrderCreateBasketItem = {
+  type: "product" | "gift"
+  id: string
+  qty: number
+  size?: string | null
+  attachment?: ProductAttachmentType | null
+  certificate_type?: CertificateType | null
+  custom_price?: number | string | null
+  custom_price_currency?: Currency | null
+}
+
+export type type2 = "product" | "gift"
+
+export type OrderInstallmentCreateResponse = {
+  payment_method?: "installment"
+  order_id: string
+}
+
+export type payment_method2 = "installment"
+
+export type OrderPaymentStatus = {
+  payment_status: PaymentStatus
+  pch_sub_status?: PaymentSubStatus | null
 }
 
 export type OrderPublic = {
@@ -245,18 +251,21 @@ export type OrderPublic = {
   delivery_address: Address
   billing_address?: Address | null
   shipping_method: ShippingMethods
+  payment_method: PaymentMethods
   mailing?: boolean
   comment: string | null
   payment_status?: PaymentStatus
+  pch_order_id?: string | null
+  pch_sub_status?: PaymentSubStatus | null
   created_at: string
   modified_date: string
-  amount: number
   currency: Currency
-  basketOrder: Array<OrderBasketItem_Output>
   personalized_postcard?: PersonalizedPostcardBase | null
   id: string
-  invoiceId: string
+  invoiceId?: string | null
+  basketOrder: Array<OrderBasketItem>
   postcard_image?: PostcardImage | null
+  amount: string
 }
 
 export type OrdersPublic = {
@@ -264,33 +273,7 @@ export type OrdersPublic = {
   count: number
 }
 
-export type PaymentBasketItem = {
-  icon: string
-  unit?: string
-  code: string
-  qty: number
-  name: string
-  sum: number
-  total: number
-}
-
-export type PaymentCreate = {
-  amount: number
-  ccy: number
-  merchantPaymInfo: MerchantPaymentInfo
-  redirectUrl?: string | null
-  webHookUrl?: string | null
-  validity?: number | null
-  paymentType?: string | null
-  qrId?: string | null
-  code?: string | null
-  displayType?: string | null
-}
-
-export type PaymentResponse = {
-  invoiceId: string
-  pageUrl: string
-}
+export type PaymentMethods = "full" | "installment"
 
 export type PaymentStatus =
   | "created"
@@ -300,6 +283,41 @@ export type PaymentStatus =
   | "failure"
   | "reversed"
   | "expired"
+
+export type PaymentSubStatus =
+  | "ACTIVE"
+  | "SUCCESS"
+  | "DONE"
+  | "RETURNED"
+  | "WAITING_FOR_CLIENT"
+  | "WAITING_FOR_STORE_CONFIRM"
+  | "CLIENT_NOT_FOUND"
+  | "EXCEEDED_SUM_LIMIT"
+  | "EXISTS_OTHER_OPEN_ORDER"
+  | "NOT_ENOUGH_MONEY_FOR_INIT_DEBIT"
+  | "REJECTED_BY_CLIENT"
+  | "PAY_PARTS_ARE_NOT_ACCEPTABLE"
+  | "FRAUD_REJECTED"
+  | "RESTRICTED_BY_RISKS"
+  | "CLIENT_PUSH_TIMEOUT"
+  | "REJECTED_BY_STORE"
+  | "FAIL"
+
+export type PCHPaymentOrderConfirmResponse = {
+  order_id: string
+  state: PCHPaymentStatus
+  order_sub_state: PaymentSubStatus
+  message?: string | null
+}
+
+export type PCHPaymentRejectResponse = {
+  order_id: string
+  state: PCHPaymentStatus
+  order_sub_state: PaymentSubStatus
+  message?: string | null
+}
+
+export type PCHPaymentStatus = "FAIL" | "SUCCESS" | "IN_PROCESS"
 
 export type PersonalizedPostcardBase = {
   content: string
@@ -324,9 +342,9 @@ export type PrivateUserCreate = {
 
 export type ProductAttachment = {
   name: ProductAttachmentType
-  price_usd: number
-  price_uah: number
-  price_eur: number
+  price_usd: string
+  price_uah: string
+  price_eur: string
 }
 
 export type ProductAttachmentType = "silver-orbit" | "silver-chain"
@@ -348,43 +366,20 @@ export type ProductBase = {
   preorder?: boolean
 }
 
-export type ProductCartItem_Input = {
+export type ProductCartItem = {
   id: string
   title_en: string
   title_uk: string
-  price_usd: number
-  price_uah: number
-  price_eur: number
+  price_usd: string
+  price_uah: string
+  price_eur: string
   type?: "product"
-  description_en: string
-  description_uk: string
-  collection: CollectionPublic_Input
-  category: ProductCategoryPublic
-  images: Array<ProductImage>
-  size: string | null
-  preorder: boolean
-  attachment: ProductAttachment | null
+  size?: string | null
+  preorder?: boolean
+  attachment?: ProductAttachment | null
 }
 
-export type type2 = "product"
-
-export type ProductCartItem_Output = {
-  id: string
-  title_en: string
-  title_uk: string
-  price_usd: number
-  price_uah: number
-  price_eur: number
-  type?: "product"
-  description_en: string
-  description_uk: string
-  collection: CollectionPublic_Output
-  category: ProductCategoryPublic
-  images: Array<ProductImage>
-  size: string | null
-  preorder: boolean
-  attachment: ProductAttachment | null
-}
+export type type3 = "product"
 
 export type ProductCategoriesPublic = {
   data: Array<ProductCategoryPublic>
@@ -435,7 +430,7 @@ export type ProductPublic = {
   owner_id: string
   created_at: string
   order: number
-  collection: CollectionPublic_Output
+  collection: CollectionPublic
   category: ProductCategoryPublic
   images: Array<ProductImage>
 }
@@ -565,20 +560,20 @@ export type CollectionsCreateCollectionData = {
   formData: Body_collections_create_collection
 }
 
-export type CollectionsCreateCollectionResponse = CollectionPublic_Output
+export type CollectionsCreateCollectionResponse = CollectionPublic
 
 export type CollectionsReadCollectionByIdData = {
   id: string
 }
 
-export type CollectionsReadCollectionByIdResponse = CollectionPublic_Output
+export type CollectionsReadCollectionByIdResponse = CollectionPublic
 
 export type CollectionsUpdateCollectionData = {
   formData: Body_collections_update_collection
   id: string
 }
 
-export type CollectionsUpdateCollectionResponse = CollectionPublic_Output
+export type CollectionsUpdateCollectionResponse = CollectionPublic
 
 export type CollectionsDeleteCollectionData = {
   id: string
@@ -590,14 +585,14 @@ export type CollectionsReadCollectionByOrderData = {
   order: number
 }
 
-export type CollectionsReadCollectionByOrderResponse = CollectionPublic_Output
+export type CollectionsReadCollectionByOrderResponse = CollectionPublic
 
 export type CollectionsUpdateCollectionOrderData = {
   formData: Body_collections_update_collection_order
   id: string
 }
 
-export type CollectionsUpdateCollectionOrderResponse = CollectionPublic_Output
+export type CollectionsUpdateCollectionOrderResponse = CollectionPublic
 
 export type GiftsReadGiftsData = {
   limit?: number
@@ -689,7 +684,9 @@ export type OrdersCreateOrderData = {
   formData: Body_orders_create_order
 }
 
-export type OrdersCreateOrderResponse = OrderPublic
+export type OrdersCreateOrderResponse =
+  | OrderAcquiringCreateResponse
+  | OrderInstallmentCreateResponse
 
 export type OrdersReadOrderData = {
   id: string
@@ -703,11 +700,11 @@ export type OrdersDeleteOrderData = {
 
 export type OrdersDeleteOrderResponse = Message
 
-export type PaymentsCreatePaymentData = {
-  requestBody: PaymentCreate
+export type OrdersGetPaymentStatusData = {
+  orderId: string
 }
 
-export type PaymentsCreatePaymentResponse = PaymentResponse
+export type OrdersGetPaymentStatusResponse = OrderPaymentStatus
 
 export type PaymentsPublicKeyResponse = unknown
 
@@ -722,6 +719,24 @@ export type PaymentsPaymentCallbackData = {
 }
 
 export type PaymentsPaymentCallbackResponse = unknown
+
+export type PchPchOrderConfirmData = {
+  orderId: string
+}
+
+export type PchPchOrderConfirmResponse = PCHPaymentOrderConfirmResponse
+
+export type PchPchPaymentCallbackData = {
+  signature: string
+}
+
+export type PchPchPaymentCallbackResponse = unknown
+
+export type PchPchOrderRejectData = {
+  orderId: string
+}
+
+export type PchPchOrderRejectResponse = PCHPaymentRejectResponse
 
 export type PrivateCreateUserData = {
   requestBody: PrivateUserCreate
