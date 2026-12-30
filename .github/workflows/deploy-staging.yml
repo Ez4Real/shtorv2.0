@@ -14,6 +14,8 @@ jobs:
     env:
       ENVIRONMENT: staging
       DOMAIN: ${{ secrets.DOMAIN_STAGING }}
+      BACKEND_HOST: https://api.${{ secrets.DOMAIN_STAGING }}
+      FRONTEND_HOST: https://${{ secrets.DOMAIN_STAGING }}
       STACK_NAME: ${{ secrets.STACK_NAME_STAGING }}
       BACKEND_CORS_ORIGINS: ${{ secrets.BACKEND_CORS_ORIGINS }}
       SECRET_KEY: ${{ secrets.SECRET_KEY }}

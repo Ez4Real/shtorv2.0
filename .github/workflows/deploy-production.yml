@@ -14,6 +14,8 @@ jobs:
     env:
       ENVIRONMENT: production
       DOMAIN: ${{ secrets.DOMAIN_PRODUCTION }}
+      BACKEND_HOST: https://api.${{ secrets.DOMAIN_PRODUCTION }}
+      FRONTEND_HOST: https://${{ secrets.DOMAIN_PRODUCTION }}
       STACK_NAME: ${{ secrets.STACK_NAME_PRODUCTION }}
       BACKEND_CORS_ORIGINS: ${{ secrets.BACKEND_CORS_ORIGINS }}
       SECRET_KEY: ${{ secrets.SECRET_KEY }}
